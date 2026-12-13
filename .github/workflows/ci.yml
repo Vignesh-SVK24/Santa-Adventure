@@ -12,7 +12,7 @@ jobs:
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        run: git clone --depth 1 --branch "${{ github.ref_name || 'main' }}" "https://github.com/${{ github.repository }}.git" .
 
       - name: Setup Node.js 20
         uses: actions/setup-node@v4

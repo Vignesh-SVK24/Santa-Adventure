@@ -19,7 +19,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        run: git clone --depth 1 --branch "${{ github.ref_name || 'main' }}" "https://github.com/${{ github.repository }}.git" .
 
       - name: Setup Node.js 20
         uses: actions/setup-node@v4
@@ -50,7 +50,7 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        run: git clone --depth 1 --branch "${{ github.ref_name || 'main' }}" "https://github.com/${{ github.repository }}.git" .
 
       - name: Assemble static site artifact
         run: |
