@@ -236,3 +236,48 @@ input[type="range"].festive-slider::-moz-range-thumb {
     box-shadow: 0 2px 8px rgba(0, 0, 0, 0.45);
     cursor: pointer;
 }
+
+/* ============================================================================
+   SMART NETWORK-AWARE LOADING SCREEN
+   ============================================================================ */
+#loading-screen {
+    background: radial-gradient(circle at 50% 25%, #112a5c 0%, #07142b 60%, #040b18 100%);
+    transition: opacity 0.55s cubic-bezier(0.22, 1, 0.36, 1), visibility 0.55s ease;
+}
+
+#loading-screen.loader-hidden {
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+}
+
+@keyframes candyStripeMove {
+    0% { background-position: 0 0; }
+    100% { background-position: 40px 0; }
+}
+
+.festive-progress-fill {
+    background: repeating-linear-gradient(
+        -45deg,
+        #ef4444,
+        #ef4444 10px,
+        #f8fafc 10px,
+        #f8fafc 20px
+    );
+    background-size: 40px 40px;
+    animation: candyStripeMove 1.1s linear infinite;
+    box-shadow: 0 0 18px rgba(239, 68, 68, 0.55), inset 0 1px 1px rgba(255, 255, 255, 0.5);
+    transition: width 0.22s ease-out;
+}
+
+@keyframes dotsPulse {
+    0%, 20% { content: ''; }
+    40% { content: '.'; }
+    60% { content: '..'; }
+    80%, 100% { content: '...'; }
+}
+
+.loading-dots::after {
+    content: '';
+    animation: dotsPulse 1.4s steps(1, end) infinite;
+}

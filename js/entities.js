@@ -25,16 +25,20 @@ class EntityManager {
     }
 
     _loadElfModel() {
-        if (typeof THREE.GLTFLoader !== 'function') return;
+        if (window.winterLoader) {
+            window.winterLoader.registerTask('elf_model', 'Preparing obstacles', 25);
+        }
+        if (typeof THREE.GLTFLoader !== 'function') {
+            window.winterLoader?.completeTask('elf_model');
+            return;
+        }
         const loader = new THREE.GLTFLoader();
         if (typeof THREE.DRACOLoader === 'function') {
             const dracoLoader = new THREE.DRACOLoader();
             dracoLoader.setDecoderPath('https://www.gstatic.com/draco/versioned/decoders/1.4.1/');
             loader.setDRACOLoader(dracoLoader);
         }
-        loader.load(
-            'assets/elf/Elf_Glb/Elf.min.glb',
-            (gltf) => {
+        const onElfLoaded = (gltf) => {
                 const model = gltf.scene;
                 model.updateMatrixWorld(true);
 
@@ -77,12 +81,20 @@ class EntityManager {
                 }
                 this.elfPoolReady = true;
                 this._upgradeActiveZonesToElf();
-            },
-            undefined,
-            () => {
-                // Keep procedural child fallback if Elf.glb cannot load
-            }
-        );
+        };
+
+        if (window.winterLoader) {
+            window.winterLoader.loadAssetWithRetry({
+                key: 'elf_model',
+                url: 'assets/elf/Elf_Glb/Elf.min.glb',
+                loader,
+                estimatedBytes: 275336,
+                allowFallback: true,
+                onSuccess: onElfLoaded
+            });
+        } else {
+            loader.load('assets/elf/Elf_Glb/Elf.min.glb', onElfLoaded);
+        }
     }
 
     _extractElfBones(elf) {

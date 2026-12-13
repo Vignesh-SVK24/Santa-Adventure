@@ -31,15 +31,23 @@ class WinterEnvironment {
         this._buildSnowLayers();
         this._buildLampLightPool();
         this._loadSantaHouseModel();
-        this._loadStagModel();
+        if (window.winterLoader) {
+            window.winterLoader.onReady(() => this._loadStagModel());
+        } else {
+            this._loadStagModel();
+        }
     }
 
     _loadSantaHouseModel() {
-        if (typeof THREE.FBXLoader !== 'function') return;
+        if (window.winterLoader) {
+            window.winterLoader.registerTask('house_model', 'Loading environment', 20);
+        }
+        if (typeof THREE.FBXLoader !== 'function') {
+            window.winterLoader?.completeTask('house_model');
+            return;
+        }
         const loader = new THREE.FBXLoader();
-        loader.load(
-            'assets/santa_house/Stable.fbx',
-            (fbx) => {
+        const onHouseLoaded = (fbx) => {
                 // Normalize scale & ground pivot to y = 0
                 const box = new THREE.Box3().setFromObject(fbx);
                 const size = new THREE.Vector3();
@@ -73,12 +81,20 @@ class WinterEnvironment {
                 wrapper.add(fbx);
                 this.santaHouseTemplate = wrapper;
                 this._applySantaHouseToSlots();
-            },
-            undefined,
-            () => {
-                // Keep procedural cabin fallback if FBX cannot load (e.g. file:// CORS)
-            }
-        );
+        };
+
+        if (window.winterLoader) {
+            window.winterLoader.loadAssetWithRetry({
+                key: 'house_model',
+                url: 'assets/santa_house/Stable.fbx',
+                loader,
+                estimatedBytes: 136620,
+                allowFallback: true,
+                onSuccess: onHouseLoaded
+            });
+        } else {
+            loader.load('assets/santa_house/Stable.fbx', onHouseLoaded);
+        }
     }
 
     _loadStagModel() {

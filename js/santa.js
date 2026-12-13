@@ -395,6 +395,10 @@ function createDetailedSanta(sharedMaterials) {
         };
     }
 
+    if (window.winterLoader) {
+        window.winterLoader.registerTask('santa_model', 'Loading Santa', 30);
+    }
+
     if (typeof THREE.FBXLoader === 'function') {
         const texLoader = new THREE.TextureLoader();
         const diffTex = texLoader.load('assets/santa_model/3dRipper/1_Santa_diff.jpeg');
@@ -402,9 +406,7 @@ function createDetailedSanta(sharedMaterials) {
         diffTex.encoding = THREE.sRGBEncoding;
 
         const loader = new THREE.FBXLoader();
-        loader.load(
-            'assets/santa_model/3dRipper/model.fbx',
-            (fbx) => {
+        const onSantaLoaded = (fbx) => {
                 const meshes = [];
                 fbx.traverse((child) => {
                     if (child.isMesh) meshes.push(child);
@@ -470,12 +472,23 @@ function createDetailedSanta(sharedMaterials) {
                 rightArm.visible = false;
                 leftLeg.visible = false;
                 rightLeg.visible = false;
-            },
-            undefined,
-            (err) => {
-                console.warn('Could not load Santa model.fbx, using fallback:', err);
-            }
-        );
+        };
+
+        if (window.winterLoader) {
+            window.winterLoader.loadAssetWithRetry({
+                key: 'santa_model',
+                url: 'assets/santa_model/3dRipper/model.fbx',
+                loader,
+                estimatedBytes: 1830768,
+                allowFallback: true,
+                onSuccess: onSantaLoaded,
+                onFallback: (err) => console.warn('Using procedural Santa fallback:', err)
+            });
+        } else {
+            loader.load('assets/santa_model/3dRipper/model.fbx', onSantaLoaded);
+        }
+    } else if (window.winterLoader) {
+        window.winterLoader.completeTask('santa_model');
     }
 
     function setLimbPose(leftLegX, rightLegX, leftArmX, rightArmX) {

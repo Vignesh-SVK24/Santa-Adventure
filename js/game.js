@@ -179,10 +179,15 @@
     // ------------------------------------------------------------------------
     // Audio Setup & Mobile Unlock
     // ------------------------------------------------------------------------
+    if (window.winterLoader) {
+        window.winterLoader.registerTask('pbr_textures', 'Preparing the winter world', 15);
+        window.winterLoader.registerTask('audio_engine', 'Loading sounds', 10);
+    }
     const audio = new WinterRushAudio();
     audio.setMusicVolume(settings.musicVol / 100);
     audio.setSfxVolume(settings.sfxVol / 100);
     audio.setMuted(settings.muted);
+    window.winterLoader?.completeTask('audio_engine');
 
     function syncMuteIcons() {
         iconSoundOn.classList.toggle('hidden', audio.isMuted);
@@ -294,6 +299,7 @@
     const santa = createDetailedSanta(sharedMaterials);
     scene.add(santa.root);
     const entities = new EntityManager(scene, sharedMaterials, LANES);
+    window.winterLoader?.completeTask('pbr_textures');
 
     // ------------------------------------------------------------------------
     // Graphics Quality & Adaptive Performance
@@ -1299,5 +1305,21 @@
         santa.setCostume(e.detail?.costumeId || 'classic');
     });
 
-    window.addEventListener('load', animate);
+    let animationLoopStarted = false;
+    function startAnimationOnce() {
+        if (animationLoopStarted) return;
+        animationLoopStarted = true;
+        animate();
+    }
+
+    // Render one initial frame to warm shaders behind the loader, then start loop once ready
+    renderer.render(scene, camera);
+    if (window.winterLoader) {
+        if (window.winterLoader.isSlowConnection()) {
+            env.setSnowDensity(0.5);
+        }
+        window.winterLoader.onReady(startAnimationOnce);
+    } else {
+        window.addEventListener('load', startAnimationOnce);
+    }
 })();
