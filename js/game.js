@@ -974,8 +974,18 @@
         // START SCREEN: LIVE 3D ORBITAL SHOWCASE (Santa faces the player)
         if (state.mode === 'START') {
             santa.root.rotation.y = 0;
-            santa.root.position.set(0, Math.sin(time * 2.2) * 0.03, 0);
-            santa.setLimbPose(0, 0, Math.sin(time * 2.2) * 0.04, -Math.sin(time * 2.2) * 0.04);
+            santa.root.position.set(0, 0, 0);
+            santa.updateAnimation({
+                mode: 'START',
+                dt,
+                time,
+                runCycle: state.runCycle,
+                lateralVel: 0,
+                isJumping: false,
+                jumpVel: 0,
+                isSliding: false,
+                celebrateTimer: 0
+            });
             santa.hatTipPivot.rotation.z = Math.sin(time * 2.0) * 0.12;
 
             const orbitAngle = Math.sin(time * 0.42) * 0.68;
@@ -988,8 +998,17 @@
 
         // GAME OVER: Collision Stumble Reaction
         if (state.mode === 'GAMEOVER') {
-            santa.bodyGroup.rotation.x += (-0.45 - santa.bodyGroup.rotation.x) * Math.min(1, rawDt * 8);
-            santa.setLimbPose(0.2, -0.2, -1.6, -1.6);
+            santa.updateAnimation({
+                mode: 'GAMEOVER',
+                dt: rawDt,
+                time,
+                runCycle: state.runCycle,
+                lateralVel: 0,
+                isJumping: false,
+                jumpVel: 0,
+                isSliding: false,
+                celebrateTimer: 0
+            });
             santa.hatTipPivot.rotation.z += Math.sin(time * 12) * 0.06;
         }
 
@@ -1072,32 +1091,17 @@
             }
             state.lastStepSin = stepSin;
 
-            if (state.isSliding) {
-                santa.bodyGroup.position.y = 0.65;
-                santa.bodyGroup.rotation.x -= dt * 13.5;
-                santa.bodyGroup.rotation.z = 0;
-                santa.bodyGroup.rotation.y = 0;
-                santa.setLimbPose(1.05, 1.05, -0.6, -0.6);
-            } else {
-                const celebrateLift = state.collectCelebrateTimer > 0 ? Math.sin((state.collectCelebrateTimer / 0.35) * Math.PI) * 0.22 : 0;
-                santa.bodyGroup.position.y = 1.06 + Math.abs(stepSin) * 0.12 + celebrateLift;
-                santa.bodyGroup.rotation.x = state.isJumping ? -0.22 : 0.15;
-                santa.bodyGroup.rotation.z = THREE.MathUtils.clamp(-lateralVel * 0.032, -0.36, 0.36);
-                santa.bodyGroup.rotation.y = THREE.MathUtils.clamp(-lateralVel * 0.022, -0.28, 0.28);
-
-                if (state.isJumping) {
-                    santa.setLimbPose(0.42, -0.35, -0.95, -0.95);
-                } else {
-                    const armBoost = state.collectCelebrateTimer > 0 ? -0.55 : 0;
-                    // Natural human-like running stride & restrained arm swing
-                    santa.setLimbPose(
-                        stepSin * 0.42,
-                        -stepSin * 0.42,
-                        -stepSin * 0.34 + armBoost,
-                        stepSin * 0.34 + armBoost
-                    );
-                }
-            }
+            santa.updateAnimation({
+                mode: 'PLAYING',
+                dt,
+                time,
+                runCycle: state.runCycle,
+                lateralVel,
+                isJumping: state.isJumping,
+                jumpVel: state.jumpVel,
+                isSliding: state.isSliding,
+                celebrateTimer: state.collectCelebrateTimer
+            });
 
             // Soft-Body Hat Spring Simulation + Golden Bell Audio Trigger
             const hatTargetZ = THREE.MathUtils.clamp(-lateralVel * 0.04 + Math.sin(state.runCycle * 0.5) * 0.22, -0.65, 0.65);

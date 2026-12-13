@@ -329,28 +329,58 @@ function createDetailedSanta(sharedMaterials) {
         const skinIndices = new Uint16Array(count * 4);
         const skinWeights = new Float32Array(count * 4);
 
+        // 11-Bone Hierarchy:
+        // 0: pelvis, 1: spine, 2: head
+        // 3: leftThigh, 4: leftShin, 5: rightThigh, 6: rightShin
+        // 7: leftUpperArm, 8: leftForearm, 9: rightUpperArm, 10: rightForearm
         const v = new THREE.Vector3();
         for (let i = 0; i < count; i++) {
             v.fromBufferAttribute(pos, i);
             const ny = (v.y - (-1.06)) / h;
             const nx = v.x / w;
 
-            let b0 = 0, b1 = 0, w0 = 1, w1 = 0;
-            // Legs only below the white fur coat hem (ny < 0.36)
-            if (ny < 0.36) {
-                const legBone = nx < 0 ? 1 : 2;
-                const blend = THREE.MathUtils.clamp((0.36 - ny) / 0.08, 0, 1);
-                b0 = legBone;
-                b1 = 0;
+            let b0 = 1, b1 = 0, w0 = 1, w1 = 0;
+            if (ny < 0.19) {
+                // Shin / Boots
+                b0 = nx < 0 ? 4 : 6;
+                const blend = THREE.MathUtils.clamp((0.19 - ny) / 0.05, 0, 1);
+                b1 = nx < 0 ? 3 : 5;
                 w0 = blend;
                 w1 = 1 - blend;
-            } else if (ny >= 0.44 && ny <= 0.78 && Math.abs(nx) > 0.22) {
-                const armBone = nx < 0 ? 3 : 4;
-                const blend = THREE.MathUtils.clamp((Math.abs(nx) - 0.22) / 0.10, 0, 1);
-                b0 = armBone;
-                b1 = 0;
+            } else if (ny < 0.36) {
+                // Thighs / Pants (below white coat hem)
+                b0 = nx < 0 ? 3 : 5;
+                const blend = THREE.MathUtils.clamp((0.36 - ny) / 0.07, 0, 1);
+                b1 = 0; // Pelvis
                 w0 = blend;
                 w1 = 1 - blend;
+            } else if (ny > 0.76) {
+                // Head & Hat
+                b0 = 2;
+                const blend = THREE.MathUtils.clamp((ny - 0.76) / 0.06, 0, 1);
+                b1 = 1; // Spine
+                w0 = blend;
+                w1 = 1 - blend;
+            } else if (ny >= 0.44 && ny <= 0.76 && Math.abs(nx) > 0.36) {
+                // Forearms & Hands
+                b0 = nx < 0 ? 8 : 10;
+                const blend = THREE.MathUtils.clamp((Math.abs(nx) - 0.36) / 0.06, 0, 1);
+                b1 = nx < 0 ? 7 : 9;
+                w0 = blend;
+                w1 = 1 - blend;
+            } else if (ny >= 0.44 && ny <= 0.76 && Math.abs(nx) > 0.21) {
+                // Upper Arms & Shoulders
+                b0 = nx < 0 ? 7 : 9;
+                const blend = THREE.MathUtils.clamp((Math.abs(nx) - 0.21) / 0.08, 0, 1);
+                b1 = 1; // Spine
+                w0 = blend;
+                w1 = 1 - blend;
+            } else if (ny < 0.44) {
+                // Lower torso / Pelvis
+                b0 = 0;
+                b1 = 1;
+                w0 = 0.7;
+                w1 = 0.3;
             }
 
             skinIndices[i * 4] = b0;
@@ -362,35 +392,69 @@ function createDetailedSanta(sharedMaterials) {
         geo.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(skinIndices, 4));
         geo.setAttribute('skinWeight', new THREE.Float32BufferAttribute(skinWeights, 4));
 
-        const torsoBone = new THREE.Bone();
-        torsoBone.position.set(0, 0, 0);
+        const pelvisBone = new THREE.Bone();
+        pelvisBone.position.set(0, -0.30, 0);
 
-        const lLegBone = new THREE.Bone();
-        lLegBone.position.set(-0.14, -0.32, 0);
-        const rLegBone = new THREE.Bone();
-        rLegBone.position.set(0.14, -0.32, 0);
-        const lArmBone = new THREE.Bone();
-        lArmBone.position.set(-0.32, 0.34, 0);
-        const rArmBone = new THREE.Bone();
-        rArmBone.position.set(0.32, 0.34, 0);
+        const spineBone = new THREE.Bone();
+        spineBone.position.set(0, 0.26, 0);
+        pelvisBone.add(spineBone);
 
-        torsoBone.add(lLegBone, rLegBone, lArmBone, rArmBone);
+        const headBone = new THREE.Bone();
+        headBone.position.set(0, 0.56, 0);
+        spineBone.add(headBone);
+
+        const lThighBone = new THREE.Bone();
+        lThighBone.position.set(-0.14, -0.02, 0);
+        const lShinBone = new THREE.Bone();
+        lShinBone.position.set(0, -0.34, 0);
+        lThighBone.add(lShinBone);
+
+        const rThighBone = new THREE.Bone();
+        rThighBone.position.set(0.14, -0.02, 0);
+        const rShinBone = new THREE.Bone();
+        rShinBone.position.set(0, -0.34, 0);
+        rThighBone.add(rShinBone);
+
+        const lUpperArmBone = new THREE.Bone();
+        lUpperArmBone.position.set(-0.28, 0.34, 0);
+        const lForearmBone = new THREE.Bone();
+        lForearmBone.position.set(-0.20, -0.14, 0);
+        lUpperArmBone.add(lForearmBone);
+
+        const rUpperArmBone = new THREE.Bone();
+        rUpperArmBone.position.set(0.28, 0.34, 0);
+        const rForearmBone = new THREE.Bone();
+        rForearmBone.position.set(0.20, -0.14, 0);
+        rUpperArmBone.add(rForearmBone);
+
+        pelvisBone.add(lThighBone, rThighBone);
+        spineBone.add(lUpperArmBone, rUpperArmBone);
 
         const skinned = new THREE.SkinnedMesh(geo, externalMat);
         skinned.castShadow = true;
         skinned.receiveShadow = false;
-        skinned.add(torsoBone);
-        const skeleton = new THREE.Skeleton([torsoBone, lLegBone, rLegBone, lArmBone, rArmBone]);
+        skinned.add(pelvisBone);
+        const skeleton = new THREE.Skeleton([
+            pelvisBone, spineBone, headBone,
+            lThighBone, lShinBone, rThighBone, rShinBone,
+            lUpperArmBone, lForearmBone, rUpperArmBone, rForearmBone
+        ]);
         skinned.bind(skeleton);
 
         return {
             skinned,
             bones: {
-                torso: torsoBone,
-                leftLeg: lLegBone,
-                rightLeg: rLegBone,
-                leftArm: lArmBone,
-                rightArm: rArmBone
+                pelvis: pelvisBone,
+                spine: spineBone,
+                head: headBone,
+                leftThigh: lThighBone,
+                leftShin: lShinBone,
+                rightThigh: rThighBone,
+                rightShin: rShinBone,
+                leftUpperArm: lUpperArmBone,
+                leftForearm: lForearmBone,
+                rightUpperArm: rUpperArmBone,
+                rightForearm: rForearmBone
             }
         };
     }
@@ -491,20 +555,189 @@ function createDetailedSanta(sharedMaterials) {
         window.winterLoader.completeTask('santa_model');
     }
 
-    function setLimbPose(leftLegX, rightLegX, leftArmX, rightArmX) {
+    // Smooth Damped Animation State Machine (IDLE -> RUN -> JUMP -> FALL -> LAND -> RUN, SLIDE, GAMEOVER)
+    const animPose = {
+        bodyY: 1.06,
+        bodyPitch: 0,
+        bodyRoll: 0,
+        bodyYaw: 0,
+        spinePitch: 0,
+        spineYaw: 0,
+        headPitch: 0,
+        headYaw: 0,
+        lThighX: 0,
+        lShinX: 0,
+        rThighX: 0,
+        rShinX: 0,
+        lArmX: 0,
+        lArmZ: 0,
+        lElbowX: 0,
+        rArmX: 0,
+        rArmZ: 0,
+        rElbowX: 0
+    };
+    let landTimer = 0;
+    let prevJumping = false;
+
+    function damp(cur, target, lambda, dt) {
+        return THREE.MathUtils.lerp(cur, target, 1 - Math.exp(-lambda * dt));
+    }
+
+    function updateAnimation({ mode, dt, time, runCycle, lateralVel, isJumping, jumpVel, isSliding, celebrateTimer }) {
+        // Detect landing transition
+        if (prevJumping && !isJumping) {
+            landTimer = 0.16;
+        }
+        prevJumping = isJumping;
+        if (landTimer > 0) landTimer = Math.max(0, landTimer - dt);
+
+        // Determine canonical animation state
+        let animState = 'IDLE';
+        if (mode === 'GAMEOVER') animState = 'GAMEOVER';
+        else if (mode === 'PLAYING') {
+            if (isSliding) animState = 'SLIDE';
+            else if (isJumping) animState = jumpVel > 0 ? 'JUMP' : 'FALL';
+            else if (landTimer > 0) animState = 'LAND';
+            else animState = 'RUN';
+        }
+
+        // Compute target pose per state
+        const t = {
+            bodyY: 1.06, bodyPitch: 0, bodyRoll: 0, bodyYaw: 0,
+            spinePitch: 0, spineYaw: 0, headPitch: 0, headYaw: 0,
+            lThighX: 0, lShinX: 0, rThighX: 0, rShinX: 0,
+            lArmX: 0, lArmZ: 0, lElbowX: 0, rArmX: 0, rArmZ: 0, rElbowX: 0
+        };
+
+        const stepSin = Math.sin(runCycle);
+        const stepCos = Math.cos(runCycle);
+
+        if (animState === 'IDLE') {
+            const breathe = Math.sin(time * 2.1);
+            t.bodyY = 1.06 + breathe * 0.025;
+            t.spinePitch = breathe * 0.025;
+            t.headYaw = Math.sin(time * 0.9) * 0.14;
+            t.headPitch = Math.sin(time * 1.4) * 0.04;
+            t.lArmX = breathe * 0.04;
+            t.rArmX = -breathe * 0.04;
+            t.lElbowX = -0.18;
+            t.rElbowX = -0.18;
+        } else if (animState === 'RUN') {
+            // Double-frequency vertical bounce + coordinated human stride with knee bend
+            t.bodyY = 1.06 + Math.abs(stepSin) * 0.095;
+            t.bodyPitch = 0.12;
+            t.spinePitch = 0.06;
+            t.spineYaw = -stepSin * 0.11; // Counter-rotation of shoulders vs hips
+            t.headPitch = -0.08;
+            t.bodyRoll = THREE.MathUtils.clamp(-lateralVel * 0.032, -0.34, 0.34);
+            t.bodyYaw = THREE.MathUtils.clamp(-lateralVel * 0.022, -0.26, 0.26);
+
+            // Alternating thighs + trailing knee bend on swing recovery
+            t.lThighX = stepSin * 0.44;
+            t.rThighX = -stepSin * 0.44;
+            t.lShinX = Math.max(0, -stepCos) * 0.52 + 0.08;
+            t.rShinX = Math.max(0, stepCos) * 0.52 + 0.08;
+
+            // Opposite arm swing with natural bent elbows
+            const celebrateLift = celebrateTimer > 0 ? Math.sin((celebrateTimer / 0.35) * Math.PI) * -0.55 : 0;
+            t.lArmX = -stepSin * 0.36 + celebrateLift;
+            t.rArmX = stepSin * 0.36 + celebrateLift;
+            t.lElbowX = -0.48 - Math.max(0, -stepSin) * 0.25;
+            t.rElbowX = -0.48 - Math.max(0, stepSin) * 0.25;
+        } else if (animState === 'JUMP') {
+            t.bodyY = 1.12;
+            t.bodyPitch = -0.16;
+            t.headPitch = -0.12;
+            t.bodyRoll = THREE.MathUtils.clamp(-lateralVel * 0.028, -0.28, 0.28);
+            t.lThighX = 0.48;
+            t.lShinX = 0.62;
+            t.rThighX = -0.28;
+            t.rShinX = 0.42;
+            t.lArmX = -0.95;
+            t.rArmX = -0.95;
+            t.lElbowX = -0.45;
+            t.rElbowX = -0.45;
+        } else if (animState === 'FALL') {
+            t.bodyY = 1.08;
+            t.bodyPitch = 0.08;
+            t.headPitch = 0.1;
+            t.bodyRoll = THREE.MathUtils.clamp(-lateralVel * 0.028, -0.28, 0.28);
+            t.lThighX = 0.24;
+            t.lShinX = 0.35;
+            t.rThighX = -0.12;
+            t.rShinX = 0.25;
+            t.lArmX = -0.55;
+            t.rArmX = -0.55;
+            t.lArmZ = -0.18;
+            t.rArmZ = 0.18;
+            t.lElbowX = -0.35;
+            t.rElbowX = -0.35;
+        } else if (animState === 'LAND') {
+            t.bodyY = 0.88;
+            t.bodyPitch = 0.24;
+            t.lThighX = 0.38;
+            t.lShinX = 0.65;
+            t.rThighX = 0.38;
+            t.rShinX = 0.65;
+            t.lArmX = 0.25;
+            t.rArmX = 0.25;
+            t.lElbowX = -0.55;
+            t.rElbowX = -0.55;
+        } else if (animState === 'SLIDE') {
+            t.bodyY = 0.64;
+            t.bodyPitch = -0.58; // Low backward-leaning baseball/runner slide
+            t.headPitch = 0.35;  // Keep eyes looking forward
+            t.lThighX = 0.85;
+            t.lShinX = 0.55;
+            t.rThighX = 0.65;
+            t.rShinX = 0.85;
+            t.lArmX = -0.45;
+            t.rArmX = -0.45;
+            t.lArmZ = -0.25;
+            t.rArmZ = 0.25;
+            t.lElbowX = -0.5;
+            t.rElbowX = -0.5;
+        } else if (animState === 'GAMEOVER') {
+            t.bodyY = 0.96;
+            t.bodyPitch = -0.42;
+            t.headPitch = -0.2;
+            t.lThighX = 0.25;
+            t.rThighX = -0.25;
+            t.lArmX = -1.35;
+            t.rArmX = -1.35;
+            t.lArmZ = -0.28;
+            t.rArmZ = 0.28;
+        }
+
+        // Smooth frame-rate independent blending
+        const blendRate = animState === 'LAND' || animState === 'SLIDE' ? 20 : 15;
+        for (const k of Object.keys(animPose)) {
+            animPose[k] = damp(animPose[k], t[k], blendRate, dt);
+        }
+
+        bodyGroup.position.y = animPose.bodyY;
+        bodyGroup.rotation.set(animPose.bodyPitch, animPose.bodyYaw, animPose.bodyRoll);
+
         if (extBones && extBones.length > 0) {
             for (let i = 0; i < extBones.length; i++) {
                 const b = extBones[i];
-                b.leftLeg.rotation.x = leftLegX;
-                b.rightLeg.rotation.x = rightLegX;
-                b.leftArm.rotation.x = leftArmX;
-                b.rightArm.rotation.x = rightArmX;
+                b.spine.rotation.set(animPose.spinePitch, animPose.spineYaw, 0);
+                b.head.rotation.set(animPose.headPitch, animPose.headYaw, 0);
+                b.leftThigh.rotation.x = animPose.lThighX;
+                b.leftShin.rotation.x = animPose.lShinX;
+                b.rightThigh.rotation.x = animPose.rThighX;
+                b.rightShin.rotation.x = animPose.rShinX;
+                b.leftUpperArm.rotation.set(animPose.lArmX, 0, animPose.lArmZ);
+                b.leftForearm.rotation.x = animPose.lElbowX;
+                b.rightUpperArm.rotation.set(animPose.rArmX, 0, animPose.rArmZ);
+                b.rightForearm.rotation.x = animPose.rElbowX;
             }
         } else {
-            leftLeg.rotation.x = leftLegX;
-            rightLeg.rotation.x = rightLegX;
-            leftArm.rotation.x = leftArmX;
-            rightArm.rotation.x = rightArmX;
+            headGroup.rotation.set(animPose.headPitch, animPose.headYaw, 0);
+            leftLeg.rotation.x = animPose.lThighX;
+            rightLeg.rotation.x = animPose.rThighX;
+            leftArm.rotation.set(animPose.lArmX, 0, animPose.lArmZ);
+            rightArm.rotation.set(animPose.rArmX, 0, animPose.rArmZ);
         }
     }
 
@@ -534,7 +767,7 @@ function createDetailedSanta(sharedMaterials) {
         rightLeg,
         externalModelGroup,
         isUsingExternalModel: () => usingExternalModel,
-        setLimbPose,
+        updateAnimation,
         setCostume
     };
 }
