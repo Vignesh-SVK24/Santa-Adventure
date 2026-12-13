@@ -176,6 +176,12 @@
     const iconSoundOn = document.getElementById('icon-sound-on');
     const iconSoundOff = document.getElementById('icon-sound-off');
 
+    const fullscreenBtn = document.getElementById('fullscreen-btn');
+    const iconFsEnter = document.getElementById('icon-fs-enter');
+    const iconFsExit = document.getElementById('icon-fs-exit');
+    const fullscreenBtnLabel = document.getElementById('fullscreen-btn-label');
+    const rotateOverlay = document.getElementById('rotate-overlay');
+
     // ------------------------------------------------------------------------
     // Audio Setup & Mobile Unlock
     // ------------------------------------------------------------------------
@@ -922,6 +928,78 @@
         applyGraphicsSettings();
     });
 
+    // ------------------------------------------------------------------------
+    // Fullscreen (Default on First Gesture) & Mobile Landscape-Only Guard
+    // ------------------------------------------------------------------------
+    let userExitedFullscreen = false;
+
+    function getFullscreenElement() {
+        return document.fullscreenElement || document.webkitFullscreenElement || null;
+    }
+
+    function enterFullscreen() {
+        if (getFullscreenElement()) return;
+        const el = document.documentElement;
+        const req = el.requestFullscreen || el.webkitRequestFullscreen;
+        if (typeof req === 'function') {
+            Promise.resolve(req.call(el)).then(() => {
+                if (isMobileDevice && screen.orientation && typeof screen.orientation.lock === 'function') {
+                    screen.orientation.lock('landscape').catch(() => {});
+                }
+            }).catch(() => {});
+        }
+    }
+
+    function exitFullscreen() {
+        if (!getFullscreenElement()) return;
+        const ex = document.exitFullscreen || document.webkitExitFullscreen;
+        if (typeof ex === 'function') {
+            Promise.resolve(ex.call(document)).catch(() => {});
+        }
+    }
+
+    function syncFullscreenUI() {
+        const isFs = Boolean(getFullscreenElement());
+        if (iconFsEnter) iconFsEnter.classList.toggle('hidden', isFs);
+        if (iconFsExit) iconFsExit.classList.toggle('hidden', !isFs);
+        if (fullscreenBtnLabel) fullscreenBtnLabel.textContent = isFs ? 'EXIT' : 'FULL';
+    }
+
+    if (fullscreenBtn) {
+        fullscreenBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            audio.init();
+            audio.playButtonClick();
+            if (getFullscreenElement()) {
+                userExitedFullscreen = true;
+                exitFullscreen();
+            } else {
+                userExitedFullscreen = false;
+                enterFullscreen();
+            }
+        });
+    }
+
+    document.addEventListener('fullscreenchange', syncFullscreenUI);
+    document.addEventListener('webkitfullscreenchange', syncFullscreenUI);
+
+    function autoEnterDefaultFullscreen() {
+        if (!userExitedFullscreen && !getFullscreenElement()) {
+            enterFullscreen();
+        }
+    }
+
+    window.addEventListener('pointerdown', autoEnterDefaultFullscreen, { once: true, passive: true });
+
+    function updateOrientationLock() {
+        if (!rotateOverlay) return;
+        const isPortraitMobile = isMobileDevice && window.innerHeight > window.innerWidth;
+        rotateOverlay.classList.toggle('hidden', !isPortraitMobile);
+        if (isPortraitMobile && state.mode === 'PLAYING') {
+            pauseGame();
+        }
+    }
+
     function handleViewportResize() {
         const aspect = window.innerWidth / Math.max(window.innerHeight, 1);
         state.baseFov = computeAdaptiveFOV(aspect);
@@ -929,10 +1007,12 @@
         camera.fov = state.baseFov;
         camera.updateProjectionMatrix();
         renderer.setSize(window.innerWidth, window.innerHeight);
+        updateOrientationLock();
     }
 
     window.addEventListener('resize', handleViewportResize);
     window.addEventListener('orientationchange', () => setTimeout(handleViewportResize, 120));
+    updateOrientationLock();
     canvas.addEventListener('gesturestart', (e) => e.preventDefault(), { passive: false });
 
     // Auto-pause & suspend audio if app/tab becomes inactive (mobile/Capacitor ready)

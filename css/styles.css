@@ -281,3 +281,18 @@ input[type="range"].festive-slider::-moz-range-thumb {
     content: '';
     animation: dotsPulse 1.4s steps(1, end) infinite;
 }
+
+/* Mobile Landscape Rotate Overlay */
+@keyframes phoneTilt {
+    0%, 20% { transform: rotate(0deg); }
+    55%, 80% { transform: rotate(-90deg); }
+    100% { transform: rotate(0deg); }
+}
+
+.rotate-phone-anim {
+    animation: phoneTilt 2.4s ease-in-out infinite;
+}
+
+#rotate-overlay {
+    background: radial-gradient(circle at 50% 25%, #112a5c 0%, #07142b 65%, #040b18 100%);
+}
