@@ -1,0 +1,9 @@
+backend/
+supabase/
+.github/
+.git/
+render.yaml
+README.md
+.env.example
+assets/*.zip
+assets/elf/Elf_Glb/Elf.glb
