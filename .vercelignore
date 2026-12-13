@@ -1,7 +1,6 @@
 backend/
 supabase/
 .github/
-.git/
 render.yaml
 README.md
 .env.example

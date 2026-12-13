@@ -1,8 +1,9 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": null,
-  "buildCommand": "mkdir -p dist && cp santa_adventure.html dist/index.html && cp santa_adventure.html admin.html dist/ && cp -r css js assets dist/",
-  "outputDirectory": "dist",
+  "rewrites": [
+    { "source": "/", "destination": "/index.html" }
+  ],
   "headers": [
     {
       "source": "/assets/(.*)",
