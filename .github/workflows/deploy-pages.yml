@@ -1,0 +1,80 @@
+name: Deploy Santa Adventure to GitHub Pages
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+          cache-dependency-path: backend/package-lock.json
+
+      - name: Install backend dependencies
+        working-directory: backend
+        run: npm ci
+
+      - name: Syntax check all JS files
+        run: |
+          for f in js/*.js backend/src/*.js backend/src/*/*.js backend/tests/*.js; do
+            node --check "$f"
+          done
+
+      - name: Run backend & security tests
+        working-directory: backend
+        run: npm test
+
+  build-and-deploy:
+    needs: validate
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Assemble static site artifact
+        run: |
+          mkdir -p _site/assets/elf/Elf_Glb _site/assets/santa_house _site/assets/stag _site/assets/santa_model/3dRipper
+          cp santa_adventure.html _site/index.html
+          cp santa_adventure.html _site/santa_adventure.html
+          cp admin.html _site/admin.html
+          cp -r css _site/css
+          cp -r js _site/js
+          cp assets/elf/Elf_Glb/Elf.min.glb _site/assets/elf/Elf_Glb/
+          cp assets/santa_house/Stable.fbx _site/assets/santa_house/
+          cp assets/stag/Stag.fbx _site/assets/stag/
+          cp assets/santa_model/3dRipper/model.fbx _site/assets/santa_model/3dRipper/
+          cp assets/santa_model/3dRipper/*.jpeg _site/assets/santa_model/3dRipper/
+          touch _site/.nojekyll
+
+      - name: Setup Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
