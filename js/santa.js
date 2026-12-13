@@ -217,55 +217,113 @@ function createDetailedSanta(sharedMaterials) {
     let externalMat = null;
     let extBones = null;
 
-    function convertMeshToSkinned(mesh, box) {
-        // Bake upright & scaled transform into a clean non-indexed or indexed geometry
+    function convertMeshToSkinned(mesh) {
+        // Clone and bake upright & scaled transform into geometry
         const geo = mesh.geometry.clone();
         geo.applyMatrix4(mesh.matrixWorld);
 
-        const pos = geo.attributes.position;
-        const min = box.min;
-        const size = new THREE.Vector3();
-        box.getSize(size);
-        const cx = (box.min.x + box.max.x) * 0.5;
-        const cz = (box.min.z + box.max.z) * 0.5;
-        const h = Math.max(size.y, 0.001);
-        const w = Math.max(size.x, 0.001);
+        // Identify any material index belonging to the snow disc
+        const snowMatIndices = new Set();
+        if (Array.isArray(mesh.material)) {
+            mesh.material.forEach((m, idx) => {
+                if (m && /snow|ground|plane|floor/i.test(m.name || '')) {
+                    snowMatIndices.add(idx);
+                }
+            });
+        }
 
-        // Remove the round pedestal sheet under Santa's boots
+        // Convert to non-indexed temporarily if needed or filter index cleanly
+        const pos = geo.attributes.position;
+        geo.computeBoundingBox();
+        const rawBox = geo.boundingBox;
+        const rawMinY = rawBox.min.y;
+        const rawH = Math.max(rawBox.max.y - rawBox.min.y, 0.001);
+
         const vA = new THREE.Vector3();
         const vB = new THREE.Vector3();
         const vC = new THREE.Vector3();
-        const isPedestalVert = (v) => {
-            const ny = (v.y - min.y) / h;
-            const radial = Math.hypot(v.x - cx, v.z - cz);
-            return ny < 0.08 && radial > w * 0.24;
+        const e1 = new THREE.Vector3();
+        const e2 = new THREE.Vector3();
+        const norm = new THREE.Vector3();
+
+        const isSnowDiscTriangle = (a, b, c) => {
+            vA.fromBufferAttribute(pos, a);
+            vB.fromBufferAttribute(pos, b);
+            vC.fromBufferAttribute(pos, c);
+            const avgNy = (((vA.y + vB.y + vC.y) / 3) - rawMinY) / rawH;
+            if (avgNy > 0.10) return false;
+
+            e1.subVectors(vB, vA);
+            e2.subVectors(vC, vA);
+            const maxEdge = Math.max(e1.length(), e2.length(), vB.distanceTo(vC));
+            norm.crossVectors(e1, e2).normalize();
+            // Large flat horizontal triangles at the very bottom belong to the snow disc
+            if (Math.abs(norm.y) > 0.88 && maxEdge > 0.10) return true;
+            return false;
         };
 
         if (geo.index) {
             const idx = geo.index.array;
+            const groups = (geo.groups && geo.groups.length > 0)
+                ? geo.groups
+                : [{ start: 0, count: idx.length, materialIndex: 0 }];
+
             const kept = [];
-            for (let i = 0; i < idx.length; i += 3) {
-                const a = idx[i], b = idx[i + 1], c = idx[i + 2];
-                vA.fromBufferAttribute(pos, a);
-                vB.fromBufferAttribute(pos, b);
-                vC.fromBufferAttribute(pos, c);
-                if (isPedestalVert(vA) || isPedestalVert(vB) || isPedestalVert(vC)) continue;
-                kept.push(a, b, c);
+            for (const g of groups) {
+                if (snowMatIndices.has(g.materialIndex)) continue;
+                const end = Math.min(idx.length, g.start + g.count);
+                for (let i = g.start; i < end; i += 3) {
+                    const a = idx[i], b = idx[i + 1], c = idx[i + 2];
+                    if (isSnowDiscTriangle(a, b, c)) continue;
+                    kept.push(a, b, c);
+                }
             }
+            geo.clearGroups();
             geo.setIndex(kept);
         } else {
-            for (let i = 0; i < pos.count; i += 3) {
-                vA.fromBufferAttribute(pos, i);
-                vB.fromBufferAttribute(pos, i + 1);
-                vC.fromBufferAttribute(pos, i + 2);
-                if (isPedestalVert(vA) || isPedestalVert(vB) || isPedestalVert(vC)) {
-                    pos.setXYZ(i, cx, min.y, cz);
-                    pos.setXYZ(i + 1, cx, min.y, cz);
-                    pos.setXYZ(i + 2, cx, min.y, cz);
+            const groups = (geo.groups && geo.groups.length > 0)
+                ? geo.groups
+                : [{ start: 0, count: pos.count, materialIndex: 0 }];
+            for (const g of groups) {
+                const isSnowGroup = snowMatIndices.has(g.materialIndex);
+                const end = Math.min(pos.count, g.start + g.count);
+                for (let i = g.start; i < end; i += 3) {
+                    if (isSnowGroup || isSnowDiscTriangle(i, i + 1, i + 2)) {
+                        pos.setXYZ(i, 0, rawMinY, 0);
+                        pos.setXYZ(i + 1, 0, rawMinY, 0);
+                        pos.setXYZ(i + 2, 0, rawMinY, 0);
+                    }
                 }
             }
             pos.needsUpdate = true;
+            geo.clearGroups();
         }
+
+        // Recompute tight bounding box from Santa's kept triangles ONLY
+        const cleanBox = new THREE.Box3();
+        if (geo.index) {
+            const arr = geo.index.array;
+            for (let i = 0; i < arr.length; i++) {
+                vA.fromBufferAttribute(pos, arr[i]);
+                cleanBox.expandByPoint(vA);
+            }
+        } else {
+            cleanBox.setFromBufferAttribute(pos);
+        }
+
+        const min = cleanBox.min;
+        const size = new THREE.Vector3();
+        cleanBox.getSize(size);
+        const cx = (cleanBox.min.x + cleanBox.max.x) * 0.5;
+        const cz = (cleanBox.min.z + cleanBox.max.z) * 0.5;
+        const h = Math.max(size.y, 0.001);
+        const w = Math.max(size.x, 0.001);
+
+        // Re-center Santa cleanly so boots rest at y = -1.06 (ground y = 0 in root)
+        const offsetX = -cx;
+        const offsetY = -min.y - 1.06;
+        const offsetZ = -cz;
+        geo.translate(offsetX, offsetY, offsetZ);
 
         const count = pos.count;
         const skinIndices = new Uint16Array(count * 4);
@@ -274,20 +332,21 @@ function createDetailedSanta(sharedMaterials) {
         const v = new THREE.Vector3();
         for (let i = 0; i < count; i++) {
             v.fromBufferAttribute(pos, i);
-            const ny = (v.y - min.y) / h;
-            const nx = (v.x - cx) / w;
+            const ny = (v.y - (-1.06)) / h;
+            const nx = v.x / w;
 
             let b0 = 0, b1 = 0, w0 = 1, w1 = 0;
-            if (ny < 0.40) {
+            // Legs only below the white fur coat hem (ny < 0.36)
+            if (ny < 0.36) {
                 const legBone = nx < 0 ? 1 : 2;
-                const blend = THREE.MathUtils.clamp((0.40 - ny) / 0.10, 0, 1);
+                const blend = THREE.MathUtils.clamp((0.36 - ny) / 0.08, 0, 1);
                 b0 = legBone;
                 b1 = 0;
                 w0 = blend;
                 w1 = 1 - blend;
-            } else if (ny >= 0.44 && ny <= 0.78 && Math.abs(nx) > 0.18) {
+            } else if (ny >= 0.44 && ny <= 0.78 && Math.abs(nx) > 0.22) {
                 const armBone = nx < 0 ? 3 : 4;
-                const blend = THREE.MathUtils.clamp((Math.abs(nx) - 0.18) / 0.10, 0, 1);
+                const blend = THREE.MathUtils.clamp((Math.abs(nx) - 0.22) / 0.10, 0, 1);
                 b0 = armBone;
                 b1 = 0;
                 w0 = blend;
@@ -307,13 +366,13 @@ function createDetailedSanta(sharedMaterials) {
         torsoBone.position.set(0, 0, 0);
 
         const lLegBone = new THREE.Bone();
-        lLegBone.position.set(-0.15, -0.22, 0);
+        lLegBone.position.set(-0.14, -0.32, 0);
         const rLegBone = new THREE.Bone();
-        rLegBone.position.set(0.15, -0.22, 0);
+        rLegBone.position.set(0.14, -0.32, 0);
         const lArmBone = new THREE.Bone();
-        lArmBone.position.set(-0.30, 0.34, 0);
+        lArmBone.position.set(-0.32, 0.34, 0);
         const rArmBone = new THREE.Bone();
-        rArmBone.position.set(0.30, 0.34, 0);
+        rArmBone.position.set(0.32, 0.34, 0);
 
         torsoBone.add(lLegBone, rLegBone, lArmBone, rArmBone);
 
@@ -394,21 +453,11 @@ function createDetailedSanta(sharedMaterials) {
                 uprightWrapper.scale.setScalar(scaleVal);
                 uprightWrapper.updateMatrixWorld(true);
 
-                const scaledBox = new THREE.Box3();
-                meshes.forEach((m) => { if (m.visible) scaledBox.expandByObject(m); });
-                const center = new THREE.Vector3();
-                scaledBox.getCenter(center);
-                uprightWrapper.position.set(-center.x, -scaledBox.min.y - 1.06, -center.z);
-                uprightWrapper.updateMatrixWorld(true);
-
-                const finalBox = new THREE.Box3();
-                meshes.forEach((m) => { if (m.visible) finalBox.expandByObject(m); });
-
                 // Convert visible meshes into rigged SkinnedMeshes for leg/hand running animations
                 extBones = [];
                 meshes.forEach((m) => {
                     if (!m.visible) return;
-                    const res = convertMeshToSkinned(m, finalBox);
+                    const res = convertMeshToSkinned(m);
                     externalModelGroup.add(res.skinned);
                     extBones.push(res.bones);
                 });
