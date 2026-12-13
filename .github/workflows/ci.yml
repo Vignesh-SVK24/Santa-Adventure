@@ -1,0 +1,40 @@
+name: CI Validation & Security Checks
+
+on:
+  push:
+    branches: [ main, master ]
+  pull_request:
+    branches: [ main, master ]
+
+jobs:
+  validate-and-test:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+          cache-dependency-path: backend/package-lock.json
+
+      - name: Install backend dependencies
+        working-directory: backend
+        run: npm ci
+
+      - name: Dependency vulnerability audit (High/Critical)
+        working-directory: backend
+        run: npm audit --audit-level=high
+
+      - name: Syntax validation (Frontend & Backend JS)
+        run: |
+          for f in js/*.js backend/src/*.js backend/src/*/*.js backend/tests/*.js; do
+            node --check "$f"
+          done
+
+      - name: Run Backend & Security Acceptance Tests
+        working-directory: backend
+        run: npm test

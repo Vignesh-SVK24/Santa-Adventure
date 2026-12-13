@@ -1,0 +1,480 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>Santa Adventure: Winter Rush</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Three.js r128 + GLTFLoader + DRACOLoader + FBXLoader (with fflate) + SkeletonUtils -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/fflate@0.7.4/umd/index.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/DRACOLoader.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/FBXLoader.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/utils/SkeletonUtils.js"></script>
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Mountains+of+Christmas:wght@700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+    <!-- 3D Viewport Canvas -->
+    <canvas id="game-canvas"></canvas>
+
+    <!-- Top-Left Connection & Account Pill (Visible on Start Screen) -->
+    <div id="top-account-bar" class="fixed top-0 left-0 z-40 flex items-center gap-2 p-3 sm:p-4" style="padding-top: calc(env(safe-area-inset-top, 0px) + 0.85rem); padding-left: calc(env(safe-area-inset-left, 0px) + 0.85rem);">
+        <button id="open-account-btn" class="hud-pill px-3.5 h-10 sm:h-11 rounded-full flex items-center gap-2 text-xs font-extrabold tracking-wider text-sky-100 hover:bg-white/15 transition cursor-pointer">
+            <span id="backend-status-dot" class="w-2 h-2 rounded-full bg-sky-400 animate-pulse"></span>
+            <span id="account-btn-label" class="uppercase max-w-[110px] truncate">GUEST</span>
+        </button>
+        <div id="backend-status-badge" class="hidden sm:flex hud-pill px-3 h-10 sm:h-11 rounded-full items-center">
+            <span id="backend-status-text" class="text-[10px] font-bold tracking-widest text-slate-300 uppercase">CONNECTING</span>
+        </div>
+    </div>
+
+    <!-- Top-Right Action Controls (Sound Toggle + In-Game Pause) -->
+    <div class="fixed top-0 right-0 z-40 flex items-center gap-2 p-3 sm:p-4" style="padding-top: calc(env(safe-area-inset-top, 0px) + 0.85rem); padding-right: calc(env(safe-area-inset-right, 0px) + 0.85rem);">
+        <button id="mute-btn" aria-label="Toggle Sound" class="hud-pill w-10 h-10 sm:w-11 sm:h-11 flex items-center justify-center rounded-full text-white hover:bg-white/15 transition cursor-pointer">
+            <svg id="icon-sound-on" xmlns="http://www.w3.org/2000/svg" class="w-5 h-5 text-amber-300" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M15.536 8.464a5 5 0 010 7.072m2.828-9.9a9 9 0 010 12.728M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z" />
+            </svg>
+            <svg id="icon-sound-off" xmlns="http://www.w3.org/2000/svg" class="w-5 h-5 text-slate-400 hidden" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z" />
+                <path stroke-linecap="round" stroke-linejoin="round" d="M17 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2" />
+            </svg>
+        </button>
+    </div>
+
+    <!-- In-Game HUD -->
+    <div id="hud-container" class="fixed safe-hud-top z-20 flex flex-wrap items-center justify-between gap-2 pr-14 sm:pr-16 pointer-events-none hidden">
+        <!-- Left Group: Score, Best, Distance -->
+        <div class="flex items-center gap-2">
+            <div class="hud-pill px-3.5 sm:px-4 h-10 sm:h-11 rounded-full flex items-center gap-2.5">
+                <div class="flex flex-col">
+                    <span class="text-[9px] font-bold tracking-widest text-sky-300/75 uppercase leading-none">SCORE</span>
+                    <span id="hud-score" class="text-white font-extrabold text-base sm:text-lg tabular-nums leading-tight">0</span>
+                </div>
+                <div class="h-5 w-px bg-white/15 hidden sm:block"></div>
+                <div class="hidden sm:flex flex-col">
+                    <span class="text-[9px] font-bold tracking-widest text-amber-300/75 uppercase leading-none">BEST</span>
+                    <span id="hud-best" class="text-amber-300 font-bold text-xs tabular-nums leading-tight">0</span>
+                </div>
+            </div>
+
+            <div class="hud-pill px-3 h-10 sm:h-11 rounded-full hidden sm:flex items-center gap-1.5">
+                <span class="text-[10px] font-bold tracking-wider text-sky-300/80 uppercase">DIST</span>
+                <span id="hud-distance" class="text-white font-extrabold text-sm tabular-nums">0m</span>
+            </div>
+        </div>
+
+        <!-- Center/Right Group: Candies, Gifts, Combo Multiplier, Pause -->
+        <div class="flex items-center gap-1.5 sm:gap-2">
+            <div class="hud-pill px-3 h-10 sm:h-11 rounded-full flex items-center gap-1.5">
+                <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 sm:w-5 sm:h-5 text-rose-400 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                    <circle cx="12" cy="12" r="6" fill="rgba(251,113,133,0.25)"/>
+                    <path d="M9.5 9.5a3.5 3.5 0 0 1 5 5"/>
+                    <path d="M7.5 16.5L4 20M16.5 7.5L20 4"/>
+                </svg>
+                <span id="hud-candies" class="text-white font-extrabold text-sm sm:text-base tabular-nums leading-none">0</span>
+            </div>
+
+            <div class="hud-pill px-3 h-10 sm:h-11 rounded-full flex items-center gap-1.5">
+                <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 sm:w-5 sm:h-5 text-amber-300 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                    <rect x="3" y="8" width="18" height="4" rx="1" fill="rgba(251,191,36,0.22)"/>
+                    <path d="M12 8v13"/>
+                    <path d="M19 12v7a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-7"/>
+                    <path d="M7.5 8a2.5 2.5 0 0 1 0-5A4.8 8 0 0 1 12 8a4.8 8 0 0 1 4.5-5 2.5 2.5 0 0 1 0 5"/>
+                </svg>
+                <span id="hud-gifts" class="text-white font-extrabold text-sm sm:text-base tabular-nums leading-none">0</span>
+            </div>
+
+            <div id="hud-multiplier-pill" class="hud-pill px-2.5 sm:px-3 h-10 sm:h-11 rounded-full flex items-center justify-center transition-colors">
+                <span id="hud-multiplier" class="text-amber-300 font-extrabold text-xs sm:text-sm tabular-nums leading-none">1.0x</span>
+            </div>
+
+            <button id="pause-btn" aria-label="Pause Game" class="pointer-events-auto hud-pill w-10 h-10 sm:w-11 sm:h-11 rounded-full flex items-center justify-center text-white hover:bg-white/15 transition cursor-pointer">
+                <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" fill="currentColor" viewBox="0 0 24 24">
+                    <path d="M6 5h4v14H6V5zm8 0h4v14h-4V5z"/>
+                </svg>
+            </button>
+        </div>
+    </div>
+
+    <!-- Floating Bonus Notification Layer -->
+    <div id="toast-layer" class="fixed inset-0 pointer-events-none z-20 overflow-hidden"></div>
+
+    <!-- Main Menu / Start Screen (Floating Over Live 3D Winter World) -->
+    <div id="start-screen" class="fixed inset-0 z-30 flex flex-col items-center justify-between safe-screen-pad bg-gradient-to-b from-slate-950/60 via-transparent to-slate-950/75 overflow-hidden">
+        <!-- Subtle Animated Menu Snowflakes -->
+        <div class="pointer-events-none fixed inset-0 overflow-hidden">
+            <div class="menu-snowflake w-2 h-2 left-[12%]" style="animation-duration: 9s; animation-delay: 0s;"></div>
+            <div class="menu-snowflake w-1.5 h-1.5 left-[28%]" style="animation-duration: 12s; animation-delay: 2s;"></div>
+            <div class="menu-snowflake w-2.5 h-2.5 left-[48%]" style="animation-duration: 10s; animation-delay: 1s;"></div>
+            <div class="menu-snowflake w-1.5 h-1.5 left-[68%]" style="animation-duration: 11s; animation-delay: 3.5s;"></div>
+            <div class="menu-snowflake w-2 h-2 left-[86%]" style="animation-duration: 8.5s; animation-delay: 1.5s;"></div>
+        </div>
+
+        <!-- Top Title & Best Score -->
+        <div class="flex flex-col items-center mt-4 sm:mt-8 relative z-10">
+            <span class="px-3.5 py-1 rounded-full text-[11px] font-extrabold tracking-[0.25em] uppercase bg-emerald-500/20 border border-emerald-400/35 text-emerald-200 mb-3">
+                WINTER RUSH EDITION
+            </span>
+            <h1 class="festive-title text-5xl sm:text-7xl font-bold text-white tracking-wider uppercase text-center leading-none animate-float">
+                SANTA ADVENTURE
+            </h1>
+            <div class="hud-pill mt-4 px-5 py-2 rounded-full flex items-center gap-2.5">
+                <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5 text-amber-300" viewBox="0 0 24 24" fill="currentColor">
+                    <path d="M6 3h12v2h3a1 1 0 0 1 1 1v2a5 5 0 0 1-4.33 4.95A6.01 6.01 0 0 1 13 15.92V19h4v2H7v-2h4v-3.08a6.01 6.01 0 0 1-4.67-2.97A5 5 0 0 1 2 8V6a1 1 0 0 1 1-1h3V3zm-2 4v1a3 3 0 0 0 2 2.83V7H4zm16 0h-2v3.83A3 3 0 0 0 20 8V7z"/>
+                </svg>
+                <span class="text-xs font-extrabold tracking-widest text-amber-200/80 uppercase">BEST SCORE</span>
+                <span id="start-highscore" class="text-amber-300 font-extrabold text-xl tabular-nums leading-none">0</span>
+            </div>
+        </div>
+
+        <!-- Bottom Action Card: Stats + Play + Secondary Buttons -->
+        <div class="w-full max-w-sm flex flex-col gap-3 mb-2 sm:mb-6 relative z-10">
+            <!-- Player Stats Strip -->
+            <div class="glass-panel rounded-2xl px-4 py-2.5 grid grid-cols-3 divide-x divide-white/10 text-center">
+                <div class="px-2">
+                    <div class="text-[10px] font-bold tracking-wider text-sky-200/70 uppercase">RUNS</div>
+                    <div id="stat-runs" class="text-sm font-extrabold text-white tabular-nums">0</div>
+                </div>
+                <div class="px-2">
+                    <div class="text-[10px] font-bold tracking-wider text-amber-200/70 uppercase">GIFTS</div>
+                    <div id="stat-gifts" class="text-sm font-extrabold text-amber-300 tabular-nums">0</div>
+                </div>
+                <div class="px-2">
+                    <div class="text-[10px] font-bold tracking-wider text-rose-200/70 uppercase">MAX COMBO</div>
+                    <div id="stat-combo" class="text-sm font-extrabold text-rose-300 tabular-nums">0x</div>
+                </div>
+            </div>
+
+            <!-- Primary PLAY Button -->
+            <button id="play-btn" class="btn-festive w-full py-4 rounded-full font-extrabold text-xl sm:text-2xl tracking-widest text-white uppercase flex items-center justify-center gap-3 cursor-pointer">
+                <svg xmlns="http://www.w3.org/2000/svg" class="w-7 h-7 fill-current" viewBox="0 0 24 24">
+                    <path d="M8 5.14v14l11-7-11-7z"/>
+                </svg>
+                <span>PLAY NOW</span>
+            </button>
+
+            <!-- Secondary Menu Actions -->
+            <div class="grid grid-cols-3 gap-2">
+                <button id="open-hub-btn" class="btn-glass py-3 px-2 rounded-full font-bold text-[11px] sm:text-xs tracking-wider text-amber-200 uppercase flex items-center justify-center gap-1.5 cursor-pointer">
+                    <span>🏆</span>
+                    <span>HUB</span>
+                </button>
+                <button id="open-howto-btn" class="btn-glass py-3 px-2 rounded-full font-bold text-[11px] sm:text-xs tracking-wider text-sky-100 uppercase flex items-center justify-center gap-1.5 cursor-pointer">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 text-sky-300 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
+                    </svg>
+                    <span>GUIDE</span>
+                </button>
+                <button id="open-settings-btn" class="btn-glass py-3 px-2 rounded-full font-bold text-[11px] sm:text-xs tracking-wider text-sky-100 uppercase flex items-center justify-center gap-1.5 cursor-pointer">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 text-amber-300 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/>
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/>
+                    </svg>
+                    <span>SETUP</span>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Pause Menu Overlay -->
+    <div id="pause-screen" class="fixed inset-0 z-30 flex items-center justify-center safe-screen-pad bg-slate-950/65 hidden">
+        <div class="glass-panel animate-modal max-w-xs w-full rounded-3xl p-6 text-center text-white flex flex-col gap-4">
+            <div class="text-xs font-extrabold tracking-[0.25em] text-sky-300 uppercase">GAME PAUSED</div>
+
+            <!-- Current Run Summary -->
+            <div class="grid grid-cols-2 gap-2.5 text-left">
+                <div class="stat-card rounded-xl p-2.5">
+                    <div class="text-[10px] font-bold text-slate-400 uppercase">SCORE</div>
+                    <div id="pause-score" class="text-lg font-extrabold tabular-nums">0</div>
+                </div>
+                <div class="stat-card rounded-xl p-2.5">
+                    <div class="text-[10px] font-bold text-slate-400 uppercase">DISTANCE</div>
+                    <div id="pause-distance" class="text-lg font-extrabold tabular-nums">0m</div>
+                </div>
+                <div class="stat-card rounded-xl p-2.5">
+                    <div class="text-[10px] font-bold text-rose-300/80 uppercase">CANDIES</div>
+                    <div id="pause-candies" class="text-base font-extrabold tabular-nums">0</div>
+                </div>
+                <div class="stat-card rounded-xl p-2.5">
+                    <div class="text-[10px] font-bold text-amber-300/80 uppercase">GIFTS</div>
+                    <div id="pause-gifts" class="text-base font-extrabold tabular-nums">0</div>
+                </div>
+            </div>
+
+            <button id="resume-btn" class="btn-emerald w-full py-3.5 rounded-full font-extrabold text-base tracking-widest text-white uppercase cursor-pointer">
+                RESUME
+            </button>
+            <button id="pause-restart-btn" class="btn-festive w-full py-3 rounded-full font-extrabold text-sm tracking-widest text-white uppercase cursor-pointer">
+                RESTART RUN
+            </button>
+            <div class="grid grid-cols-2 gap-2.5">
+                <button id="pause-settings-btn" class="btn-glass py-2.5 rounded-full font-bold text-xs tracking-wider text-sky-100 uppercase cursor-pointer">
+                    SETTINGS
+                </button>
+                <button id="pause-menu-btn" class="btn-glass py-2.5 rounded-full font-bold text-xs tracking-wider text-slate-200 uppercase cursor-pointer">
+                    MAIN MENU
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Game Over Overlay -->
+    <div id="gameover-screen" class="fixed inset-0 z-30 flex items-center justify-center safe-screen-pad bg-slate-950/65 hidden">
+        <div class="glass-panel animate-modal modal-scroll max-w-sm w-full rounded-3xl p-6 text-center text-white flex flex-col items-center gap-3.5">
+            <div class="text-xs font-extrabold tracking-[0.22em] text-rose-400 uppercase">RUN COMPLETE</div>
+
+            <div id="new-record-badge" class="px-3 py-1 rounded-full bg-amber-400/20 border border-amber-300/50 text-amber-300 text-[11px] font-extrabold tracking-widest uppercase hidden">
+                ★ NEW HIGH SCORE ★
+            </div>
+
+            <!-- Final Score -->
+            <div class="flex flex-col items-center">
+                <span class="text-[11px] font-bold tracking-widest text-slate-300/75 uppercase mb-0.5">FINAL SCORE</span>
+                <div id="final-score" class="text-5xl font-extrabold text-white tabular-nums tracking-tight leading-none">0</div>
+            </div>
+
+            <!-- Best Score Pill -->
+            <div id="best-score-pill" class="bg-slate-900/65 border border-white/15 px-5 py-2 rounded-full flex items-center gap-2">
+                <svg id="best-trophy-icon" xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 text-amber-300" viewBox="0 0 24 24" fill="currentColor">
+                    <path d="M6 3h12v2h3a1 1 0 0 1 1 1v2a5 5 0 0 1-4.33 4.95A6.01 6.01 0 0 1 13 15.92V19h4v2H7v-2h4v-3.08a6.01 6.01 0 0 1-4.67-2.97A5 5 0 0 1 2 8V6a1 1 0 0 1 1-1h3V3zm-2 4v1a3 3 0 0 0 2 2.83V7H4zm16 0h-2v3.83A3 3 0 0 0 20 8V7z"/>
+                </svg>
+                <svg id="best-crown-icon" xmlns="http://www.w3.org/2000/svg" class="w-5 h-5 text-amber-300 hidden" viewBox="0 0 24 24" fill="currentColor">
+                    <path d="M3 18h18v2H3v-2zm0-2L5 7l5 4 2-6 2 6 5-4 2 9H3z"/>
+                </svg>
+                <span class="text-[11px] font-extrabold tracking-widest text-amber-200/80 uppercase">BEST</span>
+                <span id="gameover-highscore" class="text-amber-300 font-extrabold text-lg tabular-nums leading-none">0</span>
+            </div>
+
+            <!-- Run Stats Grid -->
+            <div class="grid grid-cols-3 gap-2 w-full">
+                <div class="stat-card rounded-2xl py-2.5 px-2 flex flex-col items-center">
+                    <span id="final-candies" class="text-lg font-extrabold text-rose-300 tabular-nums leading-none">0</span>
+                    <span class="text-[10px] font-bold tracking-wider text-slate-300/70 uppercase mt-1">CANDIES</span>
+                </div>
+                <div class="stat-card rounded-2xl py-2.5 px-2 flex flex-col items-center">
+                    <span id="final-gifts" class="text-lg font-extrabold text-amber-300 tabular-nums leading-none">0</span>
+                    <span class="text-[10px] font-bold tracking-wider text-slate-300/70 uppercase mt-1">GIFTS</span>
+                </div>
+                <div class="stat-card rounded-2xl py-2.5 px-2 flex flex-col items-center">
+                    <span id="final-distance" class="text-lg font-extrabold text-sky-300 tabular-nums leading-none">0m</span>
+                    <span class="text-[10px] font-bold tracking-wider text-slate-300/70 uppercase mt-1">DIST</span>
+                </div>
+            </div>
+
+            <!-- Local Top Runs -->
+            <div class="w-full text-left">
+                <div class="text-[10px] font-bold tracking-widest text-slate-400 uppercase mb-1.5">TOP LOCAL RUNS</div>
+                <div id="leaderboard-list" class="flex flex-col gap-1"></div>
+            </div>
+
+            <!-- Actions -->
+            <button id="restart-btn" class="btn-festive w-full py-3.5 rounded-full font-extrabold text-base tracking-widest text-white uppercase flex items-center justify-center gap-2 cursor-pointer">
+                <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+                </svg>
+                <span>PLAY AGAIN</span>
+            </button>
+            <button id="gameover-menu-btn" class="btn-glass w-full py-2.5 rounded-full font-bold text-xs tracking-widest text-slate-200 uppercase cursor-pointer">
+                MAIN MENU
+            </button>
+        </div>
+    </div>
+
+    <!-- Settings Modal -->
+    <div id="settings-modal" class="fixed inset-0 z-50 flex items-center justify-center safe-screen-pad bg-slate-950/75 hidden">
+        <div class="glass-panel animate-modal modal-scroll max-w-md w-full rounded-3xl p-6 text-white flex flex-col gap-4">
+            <div class="flex items-center justify-between">
+                <h2 class="text-lg font-extrabold tracking-wider uppercase text-amber-300">Settings</h2>
+                <button id="close-settings-btn" class="btn-glass w-8 h-8 rounded-full flex items-center justify-center text-slate-300 cursor-pointer">✕</button>
+            </div>
+
+            <!-- Audio Volumes -->
+            <div class="stat-card rounded-2xl p-4 flex flex-col gap-3">
+                <div>
+                    <div class="flex justify-between text-xs font-bold mb-1.5">
+                        <span class="text-sky-200 uppercase tracking-wider">Music Volume</span>
+                        <span id="setting-music-val" class="text-amber-300 tabular-nums">65%</span>
+                    </div>
+                    <input id="setting-music-vol" type="range" min="0" max="100" value="65" class="festive-slider">
+                </div>
+                <div>
+                    <div class="flex justify-between text-xs font-bold mb-1.5">
+                        <span class="text-sky-200 uppercase tracking-wider">SFX Volume</span>
+                        <span id="setting-sfx-val" class="text-amber-300 tabular-nums">85%</span>
+                    </div>
+                    <input id="setting-sfx-vol" type="range" min="0" max="100" value="85" class="festive-slider">
+                </div>
+            </div>
+
+            <!-- Graphics & Camera -->
+            <div class="stat-card rounded-2xl p-4 flex flex-col gap-3 text-sm">
+                <div class="flex items-center justify-between gap-3">
+                    <span class="font-bold text-slate-200">Graphics Quality</span>
+                    <select id="setting-quality" class="bg-slate-900/90 border border-white/20 rounded-xl px-3 py-1.5 text-xs font-bold text-white outline-none">
+                        <option value="auto">Auto (Adaptive)</option>
+                        <option value="high">High</option>
+                        <option value="medium">Medium</option>
+                        <option value="low">Low (Battery Saver)</option>
+                    </select>
+                </div>
+                <div class="flex items-center justify-between gap-3">
+                    <span class="font-bold text-slate-200">Camera Follow</span>
+                    <select id="setting-cam-sens" class="bg-slate-900/90 border border-white/20 rounded-xl px-3 py-1.5 text-xs font-bold text-white outline-none">
+                        <option value="low">Calm</option>
+                        <option value="normal">Normal</option>
+                        <option value="high">Dynamic</option>
+                    </select>
+                </div>
+                <div class="flex items-center justify-between gap-3">
+                    <span class="font-bold text-slate-200">Touch Swipe Sensitivity</span>
+                    <select id="setting-swipe-sens" class="bg-slate-900/90 border border-white/20 rounded-xl px-3 py-1.5 text-xs font-bold text-white outline-none">
+                        <option value="high">High (Quick)</option>
+                        <option value="normal">Normal</option>
+                        <option value="low">Low (Firm)</option>
+                    </select>
+                </div>
+            </div>
+
+            <!-- Performance Toggles -->
+            <div class="stat-card rounded-2xl p-4 flex flex-col gap-3 text-sm">
+                <label class="flex items-center justify-between cursor-pointer">
+                    <span class="font-bold text-slate-200">Dynamic Shadows</span>
+                    <input id="setting-shadows" type="checkbox" checked class="w-4 h-4 accent-amber-400">
+                </label>
+                <label class="flex items-center justify-between cursor-pointer">
+                    <span class="font-bold text-slate-200">Reduced Snow Particles</span>
+                    <input id="setting-reduced-snow" type="checkbox" class="w-4 h-4 accent-amber-400">
+                </label>
+            </div>
+        </div>
+    </div>
+
+    <!-- How to Play Modal -->
+    <div id="howto-modal" class="fixed inset-0 z-50 flex items-center justify-center safe-screen-pad bg-slate-950/75 hidden">
+        <div class="glass-panel animate-modal modal-scroll max-w-md w-full rounded-3xl p-6 text-white flex flex-col gap-4">
+            <div class="flex items-center justify-between">
+                <h2 class="text-lg font-extrabold tracking-wider uppercase text-sky-300">How to Play</h2>
+                <button id="close-howto-btn" class="btn-glass w-8 h-8 rounded-full flex items-center justify-center text-slate-300 cursor-pointer">✕</button>
+            </div>
+
+            <div class="stat-card rounded-2xl p-4 flex flex-col gap-2.5 text-xs sm:text-sm">
+                <div class="font-extrabold text-amber-300 uppercase tracking-wider text-xs">Controls</div>
+                <div class="flex justify-between"><span class="text-slate-300">Switch Lanes</span><span class="font-bold text-white">← / → or A / D or Swipe</span></div>
+                <div class="flex justify-between"><span class="text-slate-300">Jump</span><span class="font-bold text-white">↑ / W / Space or Swipe Up</span></div>
+                <div class="flex justify-between"><span class="text-slate-300">Slide / Fast-Fall</span><span class="font-bold text-white">↓ / S or Swipe Down</span></div>
+                <div class="flex justify-between"><span class="text-slate-300">Pause</span><span class="font-bold text-white">P / Esc or Pause Button</span></div>
+            </div>
+
+            <div class="stat-card rounded-2xl p-4 flex flex-col gap-2 text-xs sm:text-sm text-slate-200 leading-relaxed">
+                <div class="font-extrabold text-emerald-300 uppercase tracking-wider text-xs">Tips</div>
+                <p>• Dodge the giant rolling snowballs—stay sharp as speed increases!</p>
+                <p>• Collect candies in a row to build your combo multiplier up to <strong class="text-amber-300">5.0x</strong>.</p>
+                <p>• Run through glowing golden <strong class="text-amber-300">Gift Zones</strong> to deliver presents to children for huge bonus points.</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- Account / Authentication Modal -->
+    <div id="auth-modal" class="fixed inset-0 z-50 flex items-center justify-center safe-screen-pad bg-slate-950/75 hidden">
+        <div class="glass-panel animate-modal modal-scroll max-w-sm w-full rounded-3xl p-6 text-white flex flex-col gap-4">
+            <div class="flex items-center justify-between">
+                <h2 id="auth-modal-title" class="text-lg font-extrabold tracking-wider uppercase text-amber-300">Player Sign In</h2>
+                <button id="close-auth-btn" class="btn-glass w-8 h-8 rounded-full flex items-center justify-center text-slate-300 cursor-pointer">✕</button>
+            </div>
+
+            <!-- Logged-Out View -->
+            <div id="auth-logged-out" class="flex flex-col gap-3">
+                <div class="grid grid-cols-2 gap-1.5 bg-slate-900/60 p-1 rounded-full border border-white/10">
+                    <button id="auth-tab-login" type="button" class="py-1.5 rounded-full text-xs font-extrabold tracking-wider uppercase transition cursor-pointer">Sign In</button>
+                    <button id="auth-tab-register" type="button" class="py-1.5 rounded-full text-xs font-extrabold tracking-wider uppercase transition cursor-pointer">Register</button>
+                </div>
+
+                <div id="auth-error-box" class="hidden rounded-xl bg-rose-500/20 border border-rose-400/40 px-3 py-2 text-xs text-rose-200"></div>
+                <div id="auth-success-box" class="hidden rounded-xl bg-emerald-500/20 border border-emerald-400/40 px-3 py-2 text-xs text-emerald-200"></div>
+
+                <form id="auth-form" class="flex flex-col gap-3">
+                    <div id="auth-username-wrap" class="hidden">
+                        <label class="block text-[11px] font-bold tracking-wider text-sky-200 uppercase mb-1">Username</label>
+                        <input id="auth-username" type="text" minlength="3" maxlength="24" pattern="[a-zA-Z0-9_]+" placeholder="santa_runner" class="w-full bg-slate-900/80 border border-white/15 rounded-xl px-3.5 py-2.5 text-sm text-white outline-none focus:border-amber-300" style="user-select: text; -webkit-user-select: text;">
+                    </div>
+                    <div>
+                        <label class="block text-[11px] font-bold tracking-wider text-sky-200 uppercase mb-1">Email</label>
+                        <input id="auth-email" type="email" required placeholder="santa@northpole.com" class="w-full bg-slate-900/80 border border-white/15 rounded-xl px-3.5 py-2.5 text-sm text-white outline-none focus:border-amber-300" style="user-select: text; -webkit-user-select: text;">
+                    </div>
+                    <div id="auth-password-wrap">
+                        <label class="block text-[11px] font-bold tracking-wider text-sky-200 uppercase mb-1">Password</label>
+                        <input id="auth-password" type="password" required minlength="8" placeholder="Min. 8 characters" class="w-full bg-slate-900/80 border border-white/15 rounded-xl px-3.5 py-2.5 text-sm text-white outline-none focus:border-amber-300" style="user-select: text; -webkit-user-select: text;">
+                    </div>
+                    <button id="auth-submit-btn" type="submit" class="btn-festive w-full py-3 rounded-full font-extrabold text-sm tracking-widest text-white uppercase cursor-pointer">
+                        SIGN IN
+                    </button>
+                </form>
+
+                <button id="auth-forgot-btn" type="button" class="text-xs text-sky-300 hover:text-sky-200 underline cursor-pointer self-center">
+                    Forgot password?
+                </button>
+                <p class="text-[11px] text-slate-400 text-center">You can always play as Guest without an account.</p>
+            </div>
+
+            <!-- Logged-In View -->
+            <div id="auth-logged-in" class="hidden flex flex-col gap-3">
+                <div class="stat-card rounded-2xl p-4 flex flex-col gap-1">
+                    <div id="account-display-name" class="text-base font-extrabold text-white">Santa Runner</div>
+                    <div id="account-email" class="text-xs text-slate-400">santa@northpole.com</div>
+                </div>
+                <div class="grid grid-cols-2 gap-2.5">
+                    <div class="stat-card rounded-xl p-3 text-center">
+                        <div class="text-[10px] font-bold text-slate-400 uppercase">CLOUD GAMES</div>
+                        <div id="account-total-games" class="text-lg font-extrabold text-white tabular-nums">0</div>
+                    </div>
+                    <div class="stat-card rounded-xl p-3 text-center">
+                        <div class="text-[10px] font-bold text-amber-300/80 uppercase">CLOUD BEST</div>
+                        <div id="account-best-score" class="text-lg font-extrabold text-amber-300 tabular-nums">0</div>
+                    </div>
+                </div>
+                <button id="auth-logout-btn" type="button" class="btn-glass w-full py-3 rounded-full font-bold text-xs tracking-widest text-rose-300 uppercase cursor-pointer">
+                    SIGN OUT
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Player Hub Modal (Profile, Leaderboards, Achievements, Daily Challenges, History) -->
+    <div id="hub-modal" class="fixed inset-0 z-50 flex items-center justify-center safe-screen-pad bg-slate-950/75 hidden">
+        <div class="glass-panel animate-modal modal-scroll max-w-2xl w-full rounded-3xl p-5 sm:p-6 text-white flex flex-col gap-4">
+            <div class="flex items-center justify-between">
+                <h2 class="text-lg font-extrabold tracking-wider uppercase text-amber-300">Player Hub</h2>
+                <button id="close-hub-btn" class="btn-glass w-8 h-8 rounded-full flex items-center justify-center text-slate-300 cursor-pointer">✕</button>
+            </div>
+
+            <div class="flex flex-wrap gap-1.5 border-b border-white/10 pb-3">
+                <button type="button" data-hub-tab="profile" class="px-3.5 py-1.5 rounded-full text-xs font-extrabold uppercase tracking-wider border border-transparent cursor-pointer">Profile</button>
+                <button type="button" data-hub-tab="leaderboard" class="px-3.5 py-1.5 rounded-full text-xs font-extrabold uppercase tracking-wider border border-transparent cursor-pointer">Leaderboard</button>
+                <button type="button" data-hub-tab="achievements" class="px-3.5 py-1.5 rounded-full text-xs font-extrabold uppercase tracking-wider border border-transparent cursor-pointer">Achievements</button>
+                <button type="button" data-hub-tab="challenges" class="px-3.5 py-1.5 rounded-full text-xs font-extrabold uppercase tracking-wider border border-transparent cursor-pointer">Challenges</button>
+                <button type="button" data-hub-tab="history" class="px-3.5 py-1.5 rounded-full text-xs font-extrabold uppercase tracking-wider border border-transparent cursor-pointer">History</button>
+            </div>
+
+            <div id="hub-body" class="min-h-[260px]"></div>
+        </div>
+    </div>
+
+    <!-- Modular Scripts (Classic script tags for file:// and HTTP compatibility) -->
+    <script src="js/textures.js"></script>
+    <script src="js/audio.js"></script>
+    <script src="js/santa.js"></script>
+    <script src="js/environment.js"></script>
+    <script src="js/entities.js"></script>
+    <script src="js/config.js"></script>
+    <script src="js/api.js"></script>
+    <script src="js/auth.js"></script>
+    <script src="js/hub.js"></script>
+    <script src="js/game.js"></script>
+</body>
+</html>
