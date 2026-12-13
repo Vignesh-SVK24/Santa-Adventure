@@ -1,6 +1,6 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
-  "buildCommand": "pwd && ls -la && mkdir -p public && cp santa_adventure.html public/index.html && cp santa_adventure.html admin.html public/ && cp -r css js assets public/",
+  "buildCommand": "mkdir -p public && cp santa_adventure.html public/index.html && cp santa_adventure.html admin.html public/ && cp -r css js assets public/",
   "outputDirectory": "public",
   "headers": [
     {
